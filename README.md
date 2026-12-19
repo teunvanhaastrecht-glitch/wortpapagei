@@ -10,6 +10,7 @@ Een web-app (PWA) om Duitse werkwoorden te oefenen. Je zet hem via Safari op je 
 - **Mijn fouten**: elke fout gaat naar een lijst die je apart kunt herhalen; een goed antwoord haalt hem eraf.
 - **Werkwoorden**: zoeken en volledige vervoegingstabellen bekijken.
 - **Woorden**: woordkaarten zoals in Anki, met herhalen op tussenpozen (Opnieuw, Moeilijk, Goed, Makkelijk). Er zijn sets voor A1 t/m C1 (ruim 1.450 woorden) en je kunt eigen sets maken of een Anki-export (platte tekst) inladen. De richting is Duits → Nederlands, Nederlands → Duits of beide.
+- **Naamvallen**: oefen Nominativ, Akkusativ, Dativ en Genitiv met invulzinnen: lidwoord, persoonlijk voornaamwoord, bijvoeglijk-naamwoordsuitgang, of tik welke naamval een gemarkeerd zinsdeel heeft. Na elk antwoord zie je waarom (werkwoord of voorzetsel → naamval). De zinnen maakt `cases.js` zelf uit zinsjablonen en zelfstandige naamwoorden. Met naslagtabellen.
 - **Resultaten**: cijfer per ronde (1 tot 10), geschiedenis en totalen, plus een back-up die je kunt bewaren en terugzetten.
 - Een onderbroken ronde kun je later hervatten (behalve Tegen de klok).
 
@@ -24,12 +25,13 @@ Alle vormen worden door `verbs.js` zelf berekend uit de stamtijden; er is niets 
 | `index.html` | Opmaak en layout |
 | `app.js` | Oefeningen, tabellen, resultaten |
 | `verbs.js` | Woordenlijst en vervoegingsregels |
+| `cases.js` | Naamvallen: verbuigingstabellen, zinsjablonen en vraaggenerator |
 | `words.js`, `data/` | Woordenschat A1–C1; `data/words-*.txt` (Duits\|Nederlands) wordt met `tools/build_words.py` omgezet naar `words.js` |
 | `sw.js` | Offline-cache; pagina en scripts komen eerst van internet, dus updates komen vanzelf binnen |
-| `assets/` | Papegaai, raaf, kanarie en het lettertype Nunito (offline) |
+| `assets/` | Logo (`logo.svg`), papegaai, raaf, kanarie en het lettertype Nunito (offline) |
 | `manifest.webmanifest`, `icons/` | App-naam en pictogram voor het beginscherm |
 | `dist/verbuga-los.html` | Alles in één bestand, voor een snelle preview |
-| `tools/` | `build_single.py` (losse preview), `stamp_sw.py` (cacheversie uit de bestanden), `make_icons.py` (iconen en opstartschermen), `cut_birds.py` |
+| `tools/` | `build_single.py` (losse preview), `stamp_sw.py` (cacheversie uit de bestanden), `make_icons.js` (iconen en opstartschermen uit `assets/logo.svg`, met Node + Playwright; `make_icons.py` is de oude versie), `cut_birds.py` |
 | `ontwerp/` | Moodboard, knoppenblad en tekeningen. Niet nodig voor de app; laat deze map weg bij het uploaden |
 
 ## Op je iPhone zetten

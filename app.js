@@ -15,7 +15,10 @@
     { id: 'fouten', label: 'Mijn fouten', sub: 'Herhaal wat je fout had' },
   ];
   const COUNTS = [10, 20, 30, 50];
-  const modeLabel = id => (MODES.find(m => m.id === id) || {}).label || '';
+  const C = window.WortPapageiCases;
+  // Alle soorten rondes (ook Naamvallen, dat een eigen tabblad heeft).
+  const ALL_MODES = MODES.concat([{ id: 'naamvallen', label: 'Naamvallen' }]);
+  const modeLabel = id => (ALL_MODES.find(m => m.id === id) || {}).label || '';
 
   // ---------- Opslag ----------
   function load(key, fallback) {
@@ -39,7 +42,8 @@
   }
   // Oude of beschadigde gegevens mogen de app niet laten vastlopen: alleen geldige waarden overnemen.
   function cleanSettings(s) {
-    const d = { mode: 'vervoegen', tenses: ['pres', 'pret', 'perf'], groups: ['sterk'], custom: [], useCustom: false, count: 20, showNl: true, vocabDir: 'de-nl', newPerDay: 20 };
+    const d = { mode: 'vervoegen', tenses: ['pres', 'pret', 'perf'], groups: ['sterk'], custom: [], useCustom: false, count: 20, showNl: true, vocabDir: 'de-nl', newPerDay: 20,
+      caseParts: ['art', 'pron', 'adj', 'which'], caseCases: ['nom', 'akk', 'dat', 'gen'], caseCount: 20 };
     if (!isObj(s)) return d;
     if (MODES.some(m => m.id === s.mode)) d.mode = s.mode;
     if (Array.isArray(s.tenses)) d.tenses = s.tenses.filter(t => tenseById[t]);
@@ -50,6 +54,9 @@
     if (typeof s.showNl === 'boolean') d.showNl = s.showNl;
     if (['de-nl', 'nl-de', 'beide'].includes(s.vocabDir)) d.vocabDir = s.vocabDir;
     if ([10, 20, 30, 50].includes(s.newPerDay)) d.newPerDay = s.newPerDay;
+    if (Array.isArray(s.caseParts)) d.caseParts = s.caseParts.filter(x => C.PARTS.some(p => p.id === x));
+    if (Array.isArray(s.caseCases)) d.caseCases = s.caseCases.filter(x => C.CASES.some(c => c.id === x));
+    if (COUNTS.includes(s.caseCount)) d.caseCount = s.caseCount;
     return d;
   }
   function cleanStore(s) {
@@ -57,7 +64,7 @@
     if (!isObj(s)) return d;
     if (Array.isArray(s.history)) {
       d.history = s.history
-        .filter(x => isObj(x) && num(x.at) && num(x.ok) && num(x.total) && x.ok <= x.total && MODES.some(m => m.id === x.mode))
+        .filter(x => isObj(x) && num(x.at) && num(x.ok) && num(x.total) && x.ok <= x.total && ALL_MODES.some(m => m.id === x.mode))
         .map(x => ({ at: x.at, mode: x.mode, ok: x.ok, total: x.total, secs: num(x.secs) ? x.secs : 0 }))
         .slice(0, 200);
     }
@@ -193,8 +200,20 @@
   }
 
   // ---------- Ronde bewaren (iOS kan de app op de achtergrond afsluiten) ----------
-  const serQ = q => ({ id: q.v.id, kind: q.kind, tense: q.tense, p: q.p, challenge: !!q.challenge });
+  const serQ = q => q.kind === 'case' ? { kind: 'case', c: q } : { id: q.v.id, kind: q.kind, tense: q.tense, p: q.p, challenge: !!q.challenge };
+  // Een naamvalvraag is gewone tekst; alleen overnemen als alle velden kloppen.
+  function deCase(c) {
+    const str = x => typeof x === 'string';
+    if (!isObj(c) || c.kind !== 'case' || !C.PARTS.some(p => p.id === c.part) || !C.CASES.some(k => k.id === c.c)) return null;
+    if (!Array.isArray(c.answers) || !c.answers.length || !c.answers.every(str)) return null;
+    if (!['before', 'after', 'show', 'cue', 'why', 'tip'].every(k => str(c[k]))) return null;
+    const q = { kind: 'case', part: c.part, c: c.c, answers: c.answers.slice(0, 4) };
+    for (const k of ['before', 'after', 'mark', 'show', 'cue', 'nl', 'why', 'tip', 'rule', 'detail', 'g']) if (str(c[k])) q[k] = c[k].slice(0, 300);
+    if (c.challenge === true) q.challenge = true;
+    return q;
+  }
   function deQ(x) {
+    if (isObj(x) && x.kind === 'case') return deCase(x.c);
     const v = isObj(x) && byId[x.id];
     if (!v) return null;
     if (x.kind === 'stamm') return stammQuestion(v);
@@ -209,7 +228,7 @@
   }
   function loadRound() {
     const r = load('round', null);
-    if (!isObj(r) || !Array.isArray(r.qs) || !Array.isArray(r.results) || r.mode === 'klok' || !MODES.some(m => m.id === r.mode)) return null;
+    if (!isObj(r) || !Array.isArray(r.qs) || !Array.isArray(r.results) || r.mode === 'klok' || !ALL_MODES.some(m => m.id === r.mode)) return null;
     if (!num(r.at) || Date.now() - r.at > 24 * 3600e3 || !num(r.i)) return null;
     const qs = r.qs.map(deQ);
     if (!qs.length || qs.some(q => !q) || r.i >= qs.length) return null;
@@ -233,6 +252,7 @@
     if (t === 'oefenen') renderSetup();
     else if (t === 'werkwoorden') arg ? renderVerb(arg) : renderVerbList();
     else if (t === 'woorden') renderDecks();
+    else if (t === 'naamvallen') renderCases();
     else renderStats();
     window.scrollTo(0, 0);
   }
@@ -260,9 +280,11 @@
       else if (!settings.tenses.length) why = 'Kies minstens één tijd.';
       else why = 'Deze werkwoorden hebben geen gebiedende wijs. Kies er nog een tijd bij.';
     }
-    const saved = loadRound();
+    const saved0 = loadRound();
+    const saved = saved0 && saved0.mode !== 'naamvallen' ? saved0 : null;
 
     view.innerHTML = `
+      <h2>Oefenen</h2>
       <div class="hero"><img src="assets/parrot.webp" alt="Papegaai van gevouwen papier"><div class="bubble">Wort für Wort zu besserem Deutsch.<small>${mc ? `Je hebt ${mc} ${mc === 1 ? 'vorm' : 'vormen'} om te herhalen.` : 'Kies hieronder wat je wilt oefenen.'}</small></div></div>
       ${saved ? `<div class="resume"><div><b>Je was nog bezig</b><span>${esc(modeLabel(saved.mode))}: vraag ${saved.i + 1} van ${saved.qs.length}</span></div>
         <button class="btn mustard sm" id="resume" type="button">Verder ${IC.next}</button>
@@ -471,9 +493,9 @@
     }
     if (correct && d.streak >= 5 && d.i - (d.lastRaven ?? -99) >= 8 && d.i < d.qs.length - 1) {
       d.lastRaven = d.i;
-      const hard = q.kind === 'conj' && d.mode !== 'fouten' ? challengeQuestion(d) : null;
+      const hard = q.kind === 'case' ? caseChallenge() : q.kind === 'conj' && d.mode !== 'fouten' ? challengeQuestion(d) : null;
       d.challengeQ = hard;
-      d.guest = { kind: 'raven', text: hard ? pick(DARE) : 'Nicht schlecht. Aber kennst du wirklich alle Stammformen?', tip: hard ? 'Die nächste Frage kommt von mir.' : '', until: d.i };
+      d.guest = { kind: 'raven', text: hard ? pick(DARE) : q.kind === 'case' ? 'Nicht schlecht. Aber kennst du auch alle Endungen?' : 'Nicht schlecht. Aber kennst du wirklich alle Stammformen?', tip: hard ? 'Die nächste Frage kommt von mir.' : '', until: d.i };
       // Eerst feliciteert de papegaai, daarna duikt de raaf op (bij de klok is daar geen tijd voor).
       return showGuest(d.guest, true, d.mode === 'klok' ? 0 : 1000);
     }
@@ -490,6 +512,7 @@
   }
   const firstWord = s => s.split(' ')[0];
   function hintFor(q) {
+    if (q.kind === 'case') return q.tip;
     const v = q.v;
     const sep = v.prefix ? ' Trennbar: das Präfix steht am Ende.' : '';
     const ppEnd = /t$/.test(v.pp) ? '-t' : '-en';
@@ -574,6 +597,13 @@
     return q;
   }
 
+  function caseChallenge() {
+    const q = C.harder(settings.caseParts, settings.caseCases);
+    if (!q) return null;
+    q.challenge = true; q.challengeText = 'Na, schaffst du diese?';
+    return q;
+  }
+
   function showGuest(g, animate, delay) {
     const d = drill;
     const put = () => {
@@ -597,9 +627,26 @@
     const q = d.qs[d.i];
     d.phase = 'ask';
     d.readyAt = Date.now() + 350; // dubbele tik op Verder levert de nieuwe kaart niet meteen in
-    const nl = settings.showNl ? `<p class="nl">${esc(q.v.nl)}</p>` : '';
+    const nl = settings.showNl && q.v ? `<p class="nl">${esc(q.v.nl)}</p>` : '';
     let body;
-    if (q.kind === 'conj') {
+    if (q.kind === 'case') {
+      const part = C.PARTS.find(p => p.id === q.part);
+      if (q.part === 'which') {
+        body = `
+        <span class="tense">Welke naamval?<small>van het gemarkeerde deel</small></span>
+        <p class="sentence">${esc(q.before)}<mark>${esc(q.mark)}</mark>${esc(q.after)}</p>
+        <div class="chips casepick" role="group" aria-label="Naamval">${C.CASES.map(c => `<button type="button" class="chip" data-case="${c.id}" aria-pressed="false">${c.label}</button>`).join('')}</div>
+        <div id="fb"></div>`;
+      } else {
+        const w = Math.max(...q.answers.map(a => a.length), 3) + 1;
+        body = `
+        <span class="tense">${esc(part.label)}<small>${q.part === 'pron' ? 'vul het voornaamwoord in' : q.part === 'adj' ? 'vul het bijv. naamwoord in' : 'vul in'}</small></span>
+        <p class="sentence">${esc(q.before)}<input class="answer gap" id="ans" ${inputAttrs} enterkeyhint="go" aria-label="Jouw antwoord" style="width:calc(${Math.min(w, 12)}ch + 22px)">${esc(q.after)}</p>
+        <p class="cue">(${esc(q.cue)})${settings.showNl && q.nl ? ` <span class="muted">${esc(q.nl)}</span>` : ''}</p>
+        ${umlautKeys}
+        <div id="fb"></div>`;
+      }
+    } else if (q.kind === 'conj') {
       const t = tenseById[q.tense];
       const sie = q.tense === 'imp' && q.p === 2;
       body = `
@@ -630,7 +677,7 @@
         <div class="guest" id="guest" aria-live="polite"><div class="bubble gb"><span id="gsay"></span><small id="gname"></small></div><div class="gfig"><img id="gimg" alt=""><span class="gtag" id="gtag"></span></div></div>
       </div>
       <form class="card pop" id="qform" novalidate>${body}
-        <div class="row" id="actions"><button class="btn" id="go" type="submit">Controleer ${IC.check}</button></div>
+        <div class="row" id="actions">${q.part === 'which' ? '' : `<button class="btn" id="go" type="submit">Controleer ${IC.check}</button>`}</div>
       </form>`;
     const inputs = [...view.querySelectorAll('.answer')];
     inputs.forEach(i => {
@@ -650,6 +697,12 @@
         i.focus(); i.setSelectionRange(s + 1, s + 1);
         i.dispatchEvent(new Event('input'));
       };
+    });
+    // Welke naamval? Een tik op een naamval is meteen het antwoord.
+    view.querySelectorAll('[data-case]').forEach(b => b.onclick = () => {
+      if (d.phase !== 'ask' || Date.now() < d.readyAt || drill !== d) return;
+      view.querySelectorAll('[data-case]').forEach(x => x.setAttribute('aria-pressed', x === b));
+      check();
     });
     view.querySelectorAll('[data-aux]').forEach(b => b.onclick = () => {
       if (d.phase !== 'ask') return;
@@ -687,7 +740,35 @@
     const fb = $('#fb');
     const ssNote = 'Goed gerekend, maar let op de ß.';
     const umlNote = 'Goed gerekend, maar schrijf ä, ö of ü.';
-    if (q.kind === 'conj') {
+    if (q.kind === 'case') {
+      const why = `<span class="why">${esc(q.why)}${q.rule ? `<br>${esc(q.rule)}` : ''}</span>`;
+      if (q.part === 'which') {
+        const chosen = view.querySelector('[data-case][aria-pressed="true"]');
+        if (!chosen) return;
+        correct = chosen.dataset.case === q.c;
+        view.querySelectorAll('[data-case]').forEach(b => {
+          if (b.dataset.case === q.c) b.classList.add('ok');
+          else if (b === chosen) b.classList.add('bad');
+        });
+        fb.innerHTML = correct
+          ? `<div class="feedback ok"><span class="status">${IC.check} Goed gedaan!</span>${why}</div>`
+          : `<div class="feedback bad"><span class="status red">${IC.x} Helaas…</span><span class="right">${esc(q.show)}</span>${why}</div>`;
+        d.lastAnswer = C.caseLabel(chosen.dataset.case);
+      } else {
+        const inp = $('#ans');
+        if (!inp.value.trim()) { inp.focus(); return; }
+        const r = judge(inp.value, q.answers);
+        correct = r !== 'bad';
+        if (r === 'ss') note = ssNote;
+        if (r === 'uml') note = umlNote;
+        inp.classList.add('locked', correct ? 'ok' : 'bad');
+        const alt = q.answers.length > 1 ? `<span class="alt">${correct && judge(inp.value, [q.answers[0]]) === 'bad' ? `Meestal samengetrokken: ${esc(q.answers[0])}` : `Ook goed: ${q.answers.slice(1).map(esc).join(', ')}`}</span>` : '';
+        fb.innerHTML = correct
+          ? `<div class="feedback ok"><span class="status">${IC.check} Goed gedaan!</span>${note ? `<span>${note}</span>` : ''}${why}${alt}</div>`
+          : `<div class="feedback bad"><span class="status red">${IC.x} Helaas…</span><span class="wrong">${esc(inp.value.trim())}</span><span class="right">${esc(q.show)}</span>${why}${alt}</div>`;
+        d.lastAnswer = inp.value.trim();
+      }
+    } else if (q.kind === 'conj') {
       const inp = $('#ans');
       if (!inp.value.trim()) { inp.focus(); return; }
       const r = judge(inp.value, q.answers, { p: q.tense === 'imp' ? null : q.p, sie: q.tense === 'imp' && q.p === 2 });
@@ -745,7 +826,7 @@
     d.readyAt = Date.now() + 300;
     d.lastCorrect = correct;
     // Bewaar de stand van vóór dit antwoord, zodat "Toch goed" alles terug kan draaien.
-    d.undo = { streak: d.streak || 0, mistakes: store.mistakes[mistakeKey(q)], lastCanary: d.lastCanary, guest: d.guest };
+    d.undo = { streak: d.streak || 0, mistakes: q.kind === 'case' ? 0 : store.mistakes[mistakeKey(q)], lastCanary: d.lastCanary, guest: d.guest };
     d.streak = correct ? (d.streak || 0) + 1 : 0;
     sfx(!correct ? 'bad' : d.streak >= 3 && d.streak % 2 ? 'streak' : 'ok');
     if (correct) coach('happy', d.streak >= 3 ? `${d.streak} richtig hintereinander!` : pick(HAPPY));
@@ -782,7 +863,8 @@
       const r = d.results[d.results.length - 1];
       if (r && !r.correct) { r.correct = true; d.ok++; }
       // In Mijn fouten haalt een goed antwoord de vorm weg; elders komt de oude telling terug.
-      if (d.mode !== 'fouten' && d.undo && d.undo.mistakes) store.mistakes[mistakeKey(q)] = d.undo.mistakes;
+      if (q.kind === 'case') { /* naamvallen komen niet in Mijn fouten */ }
+      else if (d.mode !== 'fouten' && d.undo && d.undo.mistakes) store.mistakes[mistakeKey(q)] = d.undo.mistakes;
       else clearMistake(q);
       saveStore();
       saveRound(d, d.i + 1);
@@ -790,7 +872,7 @@
     }
     d.results.push({ q, correct, given: d.lastAnswer });
     if (correct) { d.ok++; if (d.mode === 'fouten') clearMistake(q); }
-    else recordMistake(q);
+    else if (q.kind !== 'case') recordMistake(q);
     saveStore();
     saveRound(d, d.i + 1);
     const okc = $('#okc'); if (okc) okc.textContent = d.ok;
@@ -839,12 +921,17 @@
           <div class="muted">${d.ok} van ${total} goed<br>tijd ${fmtTime(secs)}</div></div>`;
     const pct = total ? d.ok / total : 0;
     const praise = d.mode === 'klok' ? (newBest ? 'Neuer Rekord!' : 'Gut gemacht!') : pct >= 0.9 ? 'Sehr gut!' : pct >= 0.7 ? 'Gut gemacht!' : pct >= 0.5 ? 'Weiter so!' : 'Übung macht den Meister.';
-    const canAgain = canBuild(settings.mode);
+    const isCase = d.mode === 'naamvallen';
+    const canAgain = isCase ? canBuildCases() : canBuild(settings.mode);
     view.innerHTML = `
       <div class="hero"><img src="assets/parrot.webp" alt="Papegaai van gevouwen papier"><div class="bubble">${praise}<small>${esc(modeLabel(d.mode))}: klaar</small></div></div>
       ${head}
       ${wrong.length ? `<section class="block"><p class="label">Fout (${wrong.length})</p><div class="list">${wrong.map(r => {
         const q = r.q;
+        if (q.kind === 'case') {
+          const sent = q.part === 'which' ? `${esc(q.before)}<b>${esc(q.mark)}</b>${esc(q.after)}` : `${esc(q.before)}___${esc(q.after)}`;
+          return `<div><span class="k">${sent}<br><s>${esc(r.given || '–')}</s></span><span class="v"><b>${esc(q.show)}</b></span></div>`;
+        }
         const what = q.kind === 'conj' ? `${esc(q.v.inf)} · ${tenseById[q.tense].label} · ${esc(personLabel(q.tense, q.p))}` : `${esc(q.v.inf)} · stamtijden`;
         const right = q.kind === 'conj' ? q.answers[0] : `${q.fields.pres[0]} · ${q.fields.pret[0]} · ${q.aux.map(auxLabel).join('/')} ${q.v.pp}`;
         return `<div><span class="k">${what}<br><s>${esc(r.given || '–')}</s></span><span class="v"><b>${esc(right)}</b></span></div>`;
@@ -862,8 +949,92 @@
       drill = { mode: d.mode === 'klok' ? 'vervoegen' : d.mode, qs, i: 0, ok: 0, start: Date.now(), phase: 'ask', done: false, results: [], recent: [], streak: 0 };
       renderQuestion();
     };
-    const again = $('#again'); if (again) again.onclick = startDrill;
-    $('#back').onclick = () => { drill = null; renderSetup(); window.scrollTo(0, 0); };
+    const again = $('#again'); if (again) again.onclick = isCase ? startCaseDrill : startDrill;
+    $('#back').onclick = () => { drill = null; if (isCase) renderCases(); else renderSetup(); window.scrollTo(0, 0); };
+  }
+
+  // ---------- Naamvallen ----------
+  const caseQuestions = n => C.build(settings.caseParts, settings.caseCases, n);
+  const canBuildCases = () => C.usableParts(settings.caseParts, settings.caseCases).length > 0;
+  function startCaseDrill() {
+    const qs = caseQuestions(settings.caseCount);
+    if (!qs.length) { renderCases(); return; }
+    forget('round');
+    drill = { mode: 'naamvallen', qs, i: 0, ok: 0, start: Date.now(), phase: 'ask', done: false, results: [], recent: [], streak: 0 };
+    renderQuestion();
+  }
+  function caseTables() {
+    const T = C.TABLES;
+    const G = [['m', 'm'], ['f', 'v'], ['n', 'o'], ['pl', 'mv']];
+    const grid = (title, tbl, note) => `<div class="list"><h3>${title}</h3>${note ? `<p class="hint" style="margin:0 0 6px">${note}</p>` : ''}<div class="tablewrap"><table class="conj grid">
+      <tr><th></th>${G.map(g => `<th>${g[1]}</th>`).join('')}</tr>
+      ${C.CASES.map((c, k) => `<tr><th>${c.label.slice(0, 3)}.</th>${G.map(g => `<td>${esc(tbl[g[0]][k])}</td>`).join('')}</tr>`).join('')}</table></div></div>`;
+    const ends = kind => { const t = T.adj[kind]; const o = {}; G.forEach(([g]) => { o[g] = t[g].map(e => '-' + e); }); return o; };
+    return `
+      ${grid('Bepaald lidwoord', T.def)}
+      ${grid('kein / mein (en ein)', T.kein, 'ein gaat net zo, maar heeft geen meervoud. Zo gaan ook dein, sein, ihr en unser.')}
+      <div class="list"><h3>Persoonlijk voornaamwoord</h3><div class="tablewrap"><table class="conj grid">
+        <tr><th></th><th>Nom.</th><th>Akk.</th><th>Dat.</th></tr>
+        ${T.pers.map(p => `<tr><th>${esc(p.cue)}</th>${p.f.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div></div>
+      <div class="list"><h3>Voorzetsels</h3>${T.preps.map(p => `<p class="prep"><b>${esc(p.list)}</b><br><span class="muted">${esc(p.note)}</span></p>`).join('')}
+        <p class="prep"><b>zum, zur, beim, vom, im, ins, am, ans</b><br><span class="muted">zu dem, zu der, bei dem, von dem, in dem, in das, an dem, an das</span></p></div>
+      ${grid('Bijv. naamwoord na der/die/das', ends('def'), 'Zwak: -e in de Nominativ enkelvoud en bij die/das in de Akkusativ, verder overal -en.')}
+      ${grid('Bijv. naamwoord na ein/kein/mein', ends('ein'), 'Gemengd: zegt ein het geslacht niet, dan doet het bijv. naamwoord het: ein neuer Tisch, ein neues Buch.')}
+      ${grid('Bijv. naamwoord zonder lidwoord', ends('none'), 'Sterk: het bijv. naamwoord krijgt de uitgang van der/die/das: heißer Kaffee, mit kaltem Wasser.')}`;
+  }
+  function renderCases() {
+    setDrillMode(false);
+    const saved0 = loadRound();
+    const saved = saved0 && saved0.mode === 'naamvallen' ? saved0 : null;
+    const usable = C.usableParts(settings.caseParts, settings.caseCases);
+    let why = '';
+    if (!settings.caseParts.length) why = 'Kies minstens één onderdeel.';
+    else if (!settings.caseCases.length) why = 'Kies minstens één naamval.';
+    else if (!usable.length) why = 'Voornaamwoorden oefen je hier alleen in de Akkusativ en Dativ. Kies er een naamval bij.';
+    const skipped = settings.caseParts.filter(p => !usable.includes(p));
+    view.innerHTML = `
+      <h2>Naamvallen</h2>
+      <div class="hero"><img src="assets/parrot.webp" alt="Papegaai van gevouwen papier"><div class="bubble">Der, den, dem oder des?<small>Vul het gat in de zin in. Na elk antwoord zie je waarom het die naamval is.</small></div></div>
+      ${saved ? `<div class="resume"><div><b>Je was nog bezig</b><span>Naamvallen: vraag ${saved.i + 1} van ${saved.qs.length}</span></div>
+        <button class="btn mustard sm" id="resume" type="button">Verder ${IC.next}</button>
+        <button class="close" id="dropRound" type="button" aria-label="Ronde weggooien">${IC.x}</button></div>` : ''}
+      <section class="block">
+        <p class="label">Wat wil je oefenen?</p>
+        <div class="modes">${C.PARTS.map(p => `<button class="mode" data-part="${p.id}" aria-pressed="${settings.caseParts.includes(p.id)}"><b>${p.label}</b><span>${p.sub}</span></button>`).join('')}</div>
+      </section>
+      <section class="block">
+        <p class="label">Naamvallen</p>
+        <div class="chips">${C.CASES.map(c => `<button class="chip" data-cc="${c.id}" aria-pressed="${settings.caseCases.includes(c.id)}">${c.label}</button>`).join('')}</div>
+        ${skipped.length && usable.length ? `<p class="hint">Voornaamwoorden zitten niet in deze ronde: die oefen je in de Akkusativ en Dativ.</p>` : ''}
+      </section>
+      <section class="block">
+        <p class="label">Aantal vragen</p>
+        <div class="chips">${COUNTS.map(n => `<button class="chip" data-ccount="${n}" aria-pressed="${settings.caseCount === n}">${n}</button>`).join('')}</div>
+      </section>
+      <section class="block">
+        <p class="label">Naslag</p>
+        <details class="ref"><summary>Tabellen en voorzetsels</summary><div class="tables">${caseTables()}</div></details>
+      </section>
+      <div class="startbar">
+        ${why ? `<p class="hint warn" role="status">${why}</p>` : ''}
+        <button class="btn" id="startCase" ${usable.length ? '' : 'disabled'}>Aan de slag ${IC.next}</button>
+      </div>`;
+    view.querySelectorAll('[data-part]').forEach(b => b.onclick = () => {
+      const x = b.dataset.part;
+      settings.caseParts = settings.caseParts.includes(x) ? settings.caseParts.filter(y => y !== x) : settings.caseParts.concat(x);
+      saveSettings(); renderCases();
+    });
+    view.querySelectorAll('[data-cc]').forEach(b => b.onclick = () => {
+      const x = b.dataset.cc;
+      settings.caseCases = settings.caseCases.includes(x) ? settings.caseCases.filter(y => y !== x) : settings.caseCases.concat(x);
+      saveSettings(); renderCases();
+    });
+    view.querySelectorAll('[data-ccount]').forEach(b => b.onclick = () => { settings.caseCount = +b.dataset.ccount; saveSettings(); renderCases(); });
+    $('#startCase').onclick = startCaseDrill;
+    if (saved) {
+      $('#resume').onclick = () => { drill = saved; renderQuestion(); };
+      $('#dropRound').onclick = () => { forget('round'); renderCases(); };
+    }
   }
 
   // ---------- Werkwoorden ----------
@@ -1067,6 +1238,7 @@
       </div>`;
     };
     view.innerHTML = `
+      <h2>Woorden</h2>
       <div class="hero"><img src="assets/parrot.webp" alt="Papegaai van gevouwen papier"><div class="bubble">Wörter lernen mit Karteikarten.<small>${today || fresh ? `Vandaag: ${today} te herhalen en ${fresh} nieuw.` : 'Alles is bij voor vandaag. Morgen staan er weer kaarten klaar.'}</small></div></div>
       ${message ? `<p class="hint" role="status">${esc(message)}</p>` : ''}
       <section class="block"><p class="label">Niveaus</p>
