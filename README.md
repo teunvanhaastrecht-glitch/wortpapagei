@@ -28,10 +28,10 @@ Alle vormen worden door `verbs.js` zelf berekend uit de stamtijden; er is niets 
 | `cases.js` | Naamvallen: verbuigingstabellen, zinsjablonen en vraaggenerator |
 | `words.js`, `data/` | Woordenschat A1–C1; `data/words-*.txt` (Duits\|Nederlands) wordt met `tools/build_words.py` omgezet naar `words.js` |
 | `sw.js` | Offline-cache; pagina en scripts komen eerst van internet, dus updates komen vanzelf binnen |
-| `assets/` | Logo (`logo.svg`), papegaai, raaf, kanarie en het lettertype Nunito (offline) |
+| `assets/` | Papegaai (ook het logo), raaf, kanarie en het lettertype Nunito (offline) |
 | `manifest.webmanifest`, `icons/` | App-naam en pictogram voor het beginscherm |
 | `dist/verbuga-los.html` | Alles in één bestand, voor een snelle preview |
-| `tools/` | `build_single.py` (losse preview), `stamp_sw.py` (cacheversie uit de bestanden), `make_icons.js` (iconen en opstartschermen uit `assets/logo.svg`, met Node + Playwright; `make_icons.py` is de oude versie), `cut_birds.py` |
+| `tools/` | `build_single.py` (losse preview), `stamp_sw.py` (cacheversie uit de bestanden), `make_icons.js` (iconen en opstartschermen met de papegaai op blauw, via Node + Playwright; `make_icons.py` is de oude versie), `cut_birds.py` |
 | `ontwerp/` | Moodboard, knoppenblad en tekeningen. Niet nodig voor de app; laat deze map weg bij het uploaden |
 
 ## Op je iPhone zetten

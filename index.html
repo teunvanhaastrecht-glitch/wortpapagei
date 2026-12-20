@@ -110,7 +110,7 @@ header.top {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .brand { display: flex; align-items: center; gap: 10px; margin: 0; font: 800 23px/1 var(--font-display); letter-spacing: -0.02em; }
-.brand .logo { width: 38px; height: 38px; flex: none; border-radius: 10px; box-shadow: 0 3px 10px -3px rgba(229, 52, 31, .55); }
+.brand .logo { width: 34px; height: 41px; flex: none; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .12)); }
 .brand .w { color: var(--ink); }
 .brand .p { color: var(--coral); }
 .soundbtn { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); cursor: pointer; transition: transform .12s, opacity .12s; }
@@ -132,7 +132,7 @@ section.block { display: flex; flex-direction: column; gap: 4px; }
 
 /* Papegaai met spreekwolk */
 .hero { display: flex; align-items: flex-end; gap: 6px; }
-.hero img { width: 78px; height: auto; flex-shrink: 0; filter: saturate(1.35) drop-shadow(0 8px 10px rgba(0, 0, 0, .12)); }
+.hero img { width: 78px; height: auto; flex-shrink: 0; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .12)); }
 .bubble {
   position: relative; background: var(--sheet); border-radius: 18px; padding: 11px 15px; margin-bottom: 34px;
   font: 700 17px/1.25 var(--font-display); box-shadow: var(--shadow); min-width: 0;
@@ -370,7 +370,7 @@ body.in-drill .drillbar {
 .coach { display: flex; align-items: center; gap: 6px; margin-bottom: -6px; height: 112px; }
 .coach .bubble { margin-bottom: 0; font-size: 18px; }
 .bird { position: relative; width: 74px; flex-shrink: 0; transform-origin: 50% 100%; }
-.bird img { width: 74px; height: auto; display: block; filter: saturate(1.35) drop-shadow(0 6px 8px rgba(0, 0, 0, .14)); }
+.bird img { width: 74px; height: auto; display: block; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .14)); }
 .bird .marks, .bird .huh, .bird .dots { position: absolute; opacity: 0; pointer-events: none; }
 .bird .marks { top: 2px; right: -14px; width: 22px; height: 26px; }
 .bird .marks i { position: absolute; display: block; width: 3px; height: 10px; border-radius: 2px; background: var(--sun); }
@@ -494,16 +494,7 @@ body.short #actions.rate .btn { min-height: 50px; }
 <div class="app">
   <header class="top">
     <h1 class="brand">
-      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
-        <defs><linearGradient id="logoTile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A3D"/><stop offset="1" stop-color="#E5341F"/></linearGradient></defs>
-        <rect width="64" height="64" rx="15" fill="url(#logoTile)"/>
-        <path d="M21 22 13 11l11 5z" fill="#FFD23F"/><path d="M25 17 23 6l9 8z" fill="#FFE27A"/><path d="M30 14 32 5l5 9z" fill="#FFD23F"/>
-        <path d="M17 56 15 35 21 22 34 14 40 27 29 41z" fill="#FFFFFF"/><path d="M34 14 46 15 52 22 40 27z" fill="#FFF1EC"/>
-        <path d="M40 27 52 22 51 35 39 45 29 41z" fill="#FFE0D6"/><path d="M17 56 29 41 39 45 37 58z" fill="#FFD0C2"/>
-        <path d="M33 30 41 29 38 37z" fill="#FFC933"/>
-        <path d="M47 20c8-1 13 5 11 14l-4-2c1-4-2-7-6-7z" fill="#2A2A2E"/><path d="M47 29l7 3-4 6-5-4z" fill="#47474D"/>
-        <circle cx="41" cy="21.5" r="2.8" fill="#2A2A2E"/><circle cx="42" cy="20.6" r=".9" fill="#FFFFFF"/>
-      </svg>
+      <img class="logo" src="assets/parrot.webp" alt="">
       <span><span class="w">Wort</span><span class="p">Papagei</span></span>
     </h1>
     <button class="soundbtn" id="soundBtn" type="button" aria-pressed="true" aria-label="Geluid uitzetten"></button>
