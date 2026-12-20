@@ -686,7 +686,12 @@
       i.addEventListener('beforeinput', e => { if (d.phase !== 'ask' && e.inputType !== 'insertLineBreak') e.preventDefault(); });
       i.addEventListener('focus', () => { lastInput = i; setTimeout(showCard, 60); });
     });
-    $('#stop').onclick = () => { stopTimer(); clearTimeout(d.auto); if (d.results.length) finishDrill(); else { forget('round'); drill = null; renderSetup(); } };
+    // Kruisje: terug naar de pagina waar je de les startte. Een half gemaakte ronde blijft bewaard om te hervatten.
+    $('#stop').onclick = () => {
+      if (d.mode === 'klok' && d.results.length) { stopTimer(); clearTimeout(d.auto); finishDrill(); return; }
+      if (!d.results.length) forget('round');
+      leaveDrill(); setTab(tab);
+    };
     let lastInput = inputs[0];
     view.querySelectorAll('[data-key]').forEach(b => {
       b.addEventListener('mousedown', e => e.preventDefault());
@@ -1393,7 +1398,7 @@
             : `<button class="btn mustard" id="flip" type="button">Toon antwoord</button>`}
         </div>
       </div>`;
-    $('#stop').onclick = () => finishStudy();
+    $('#stop').onclick = () => { study = null; setDrillMode(false); renderDecks(); window.scrollTo(0, 0); };
     const sp = $('#speak'); if (sp) sp.onclick = () => speak(c.de);
     if (st.shown) {
       view.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => rate(+b.dataset.rate));
