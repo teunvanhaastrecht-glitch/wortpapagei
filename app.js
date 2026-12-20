@@ -686,10 +686,10 @@
       i.addEventListener('beforeinput', e => { if (d.phase !== 'ask' && e.inputType !== 'insertLineBreak') e.preventDefault(); });
       i.addEventListener('focus', () => { lastInput = i; setTimeout(showCard, 60); });
     });
-    // Kruisje: terug naar de pagina waar je de les startte. Een half gemaakte ronde blijft bewaard om te hervatten.
+    // Kruisje: de ronde vervalt en je gaat terug naar de pagina waar je de les startte.
     $('#stop').onclick = () => {
       if (d.mode === 'klok' && d.results.length) { stopTimer(); clearTimeout(d.auto); finishDrill(); return; }
-      if (!d.results.length) forget('round');
+      forget('round');
       leaveDrill(); setTab(tab);
     };
     let lastInput = inputs[0];
